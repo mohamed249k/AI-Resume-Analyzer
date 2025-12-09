@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Resume Analyzer & Score System</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://unpkg.com/pdf-parse@1.1.1/dist/pdf-parse.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+</head>
+<body class="dark-theme">
+    <div class="app-container">
+        <!-- Navigation -->
+        <nav class="navbar">
+            <div class="nav-left">
+                <div class="logo">
+                    <i class="fas fa-brain"></i>
+                    <h1>AI Resume Analyzer</h1>
+                </div>
+                <div class="role-selector">
+                    <select id="roleSelect">
+                        <option value="frontend">Front-End Developer</option>
+                        <option value="backend">Back-End Developer</option>
+                        <option value="fullstack">Full-Stack Developer</option>
+                        <option value="data">Data Analyst</option>
+                        <option value="uiux">UI/UX Designer</option>
+                        <option value="pm">Product Manager</option>
+                        <option value="custom">Custom Role</option>
+                    </select>
+                    <input type="text" id="customRoleInput" placeholder="Enter custom role..." style="display: none;">
+                </div>
+            </div>
+            <div class="nav-right">
+                <button id="themeToggle" class="icon-btn" title="Toggle theme">
+                    <i class="fas fa-moon"></i>
+                </button>
+                <button id="historyBtn" class="icon-btn" title="History">
+                    <i class="fas fa-history"></i>
+                </button>
+                <button id="compareBtn" class="icon-btn" title="Compare">
+                    <i class="fas fa-columns"></i>
+                </button>
+                <button id="helpBtn" class="icon-btn" title="Help">
+                    <i class="fas fa-question-circle"></i>
+                </button>
+                <button id="printBtn" class="btn-secondary" title="Print report">
+                    <i class="fas fa-print"></i> Print
+                </button>
+            </div>
+        </nav>
+
+        <div class="main-layout">
+            <!-- Sidebar -->
+            <aside class="sidebar">
+                <nav class="sidebar-nav">
+                    <a href="#" class="nav-item active" data-view="analyzer">
+                        <i class="fas fa-chart-line"></i>
+                        <span>Analyzer</span>
+                    </a>
+                    <a href="#" class="nav-item" data-view="comparison">
+                        <i class="fas fa-balance-scale"></i>
+                        <span>Comparison</span>
+                    </a>
+                    <a href="#" class="nav-item" data-view="history">
+                        <i class="fas fa-history"></i>
+                        <span>History</span>
+                    </a>
+                    <a href="#" class="nav-item" data-view="settings">
+                        <i class="fas fa-cog"></i>
+                        <span>Settings</span>
+                    </a>
+                    <div class="sidebar-footer">
+                        <button id="exportBtn" class="btn-small">
+                            <i class="fas fa-download"></i> Export Data
+                        </button>
+                        <button id="importBtn" class="btn-small">
+                            <i class="fas fa-upload"></i> Import
+                        </button>
+                    </div>
+                </nav>
+            </aside>
+
+            <!-- Main Content -->
+            <main class="content-area">
+                <!-- Analyzer View (Default) -->
+                <div id="analyzerView" class="view active-view">
+                    <div class="input-section">
+                        <div class="section-header">
+                            <h2><i class="fas fa-file-alt"></i> Resume Input</h2>
+                            <div class="controls">
+                                <span id="charCount">0 characters</span>
+                                <button id="clearBtn" class="btn-small btn-danger">
+                                    <i class="fas fa-trash"></i> Clear
+                                </button>
+                                <button id="previewToggle" class="btn-small">
+                                    <i class="fas fa-eye"></i> Preview
+                                </button>
+                                <button id="sampleBtn" class="btn-small">
+                                    <i class="fas fa-magic"></i> Load Sample
+                                </button>
+                                <button id="downloadSamplePDF" class="btn-small">
+                                    <i class="fas fa-file-pdf"></i> Sample PDF
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div class="resume-input-container">
+                            <textarea id="resumeInput" placeholder="Paste your resume here... or upload a .txt or .pdf file
+Example format:
+SUMMARY
+Experienced front-end developer with 5+ years in React and TypeScript.
+
+SKILLS
+JavaScript, React, TypeScript, HTML5, CSS3, Redux, Jest, Git
+
+EXPERIENCE
+Senior Front-End Developer | Tech Corp | 2020-Present
+• Led development of customer dashboard using React and TypeScript
+• Improved performance by 40% through code optimization
+• Implemented testing with Jest and React Testing Library
+
+EDUCATION
+B.Sc Computer Science | University of Tech | 2016-2020"></textarea>
+                            <div class="file-upload">
+                                <label for="fileUpload" class="btn-small">
+                                    <i class="fas fa-upload"></i> Upload Resume (TXT/PDF)
+                                </label>
+                                <input type="file" id="fileUpload" accept=".txt,.pdf">
+                                <span id="fileName" class="file-name"></span>
+                            </div>
+                            <div class="drag-drop-hint">
+                                <i class="fas fa-hand-point-up"></i> Drag & drop PDF or TXT files here
+                            </div>
+                        </div>
+
+                        <div id="previewPanel" class="preview-panel hidden">
+                            <h3>Parsed Sections Preview</h3>
+                            <div id="sectionPreview" class="section-preview"></div>
+                        </div>
+                    </div>
+
+                    <div class="analyze-section">
+                        <button id="analyzeBtn" class="btn-primary btn-large">
+                            <i class="fas fa-play"></i> Analyze Resume
+                        </button>
+                        <div class="progress-ring-container hidden" id="progressRing">
+                            <div class="progress-ring">
+                                <svg width="80" height="80">
+                                    <circle class="progress-ring-circle" cx="40" cy="40" r="36"></circle>
+                                </svg>
+                                <span class="progress-text">0%</span>
+                            </div>
+                            <p>Analyzing your resume...</p>
+                        </div>
+                    </div>
+
+                    <div id="resultsSection" class="results-section hidden">
+                        <div class="score-header">
+                            <div class="final-score-container">
+                                <div class="score-ring">
+                                    <svg width="140" height="140">
+                                        <circle class="score-ring-bg" cx="70" cy="70" r="65"></circle>
+                                        <circle class="score-ring-fill" cx="70" cy="70" r="65"></circle>
+                                    </svg>
+                                    <div class="score-text">
+                                        <span id="finalScore">0</span>
+                                        <small>Score</small>
+                                    </div>
+                                </div>
+                                <div class="score-details">
+                                    <h3>Resume Analysis Complete</h3>
+                                    <p id="scoreSummary">Your resume has been analyzed based on ATS compatibility, keyword matching, structure, readability, and action verbs.</p>
+                                    <div class="score-breakdown">
+                                        <div class="breakdown-item">
+                                            <span>ATS Score</span>
+                                            <span id="atsScore">0</span>
+                                        </div>
+                                        <div class="breakdown-item">
+                                            <span>Keyword Match</span>
+                                            <span id="keywordScore">0</span>
+                                        </div>
+                                        <div class="breakdown-item">
+                                            <span>Structure</span>
+                                            <span id="structureScore">0</span>
+                                        </div>
+                                        <div class="breakdown-item">
+                                            <span>Readability</span>
+                                            <span id="readabilityScore">0</span>
+                                        </div>
+                                        <div class="breakdown-item">
+                                            <span>Action Verbs</span>
+                                            <span id="verbsScore">0</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="results-grid">
+                            <!-- Strengths & Weaknesses -->
+                            <div class="card">
+                                <h3><i class="fas fa-check-circle text-success"></i> Strengths</h3>
+                                <ul id="strengthsList" class="strengths-list"></ul>
+                            </div>
+                            <div class="card">
+                                <h3><i class="fas fa-exclamation-circle text-warning"></i> Weaknesses</h3>
+                                <ul id="weaknessesList" class="weaknesses-list"></ul>
+                            </div>
+
+                            <!-- Subscores with Progress Bars -->
+                            <div class="card full-width">
+                                <h3><i class="fas fa-chart-bar"></i> Detailed Subscores</h3>
+                                <div class="subscores-container">
+                                    <div class="subscore-item">
+                                        <div class="subscore-header">
+                                            <span>ATS Compatibility</span>
+                                            <span class="subscore-value">0/100</span>
+                                        </div>
+                                        <div class="progress-bar">
+                                            <div class="progress-fill" data-score="0"></div>
+                                        </div>
+                                        <button class="explain-btn" data-score="ats">
+                                            <i class="fas fa-info-circle"></i> Why this score?
+                                        </button>
+                                        <div class="explanation hidden" id="atsExplanation"></div>
+                                    </div>
+                                    <div class="subscore-item">
+                                        <div class="subscore-header">
+                                            <span>Keyword Match</span>
+                                            <span class="subscore-value">0/100</span>
+                                        </div>
+                                        <div class="progress-bar">
+                                            <div class="progress-fill" data-score="0"></div>
+                                        </div>
+                                        <button class="explain-btn" data-score="keyword">
+                                            <i class="fas fa-info-circle"></i> Why this score?
+                                        </button>
+                                        <div class="explanation hidden" id="keywordExplanation"></div>
+                                    </div>
+                                    <div class="subscore-item">
+                                        <div class="subscore-header">
+                                            <span>Structure</span>
+                                            <span class="subscore-value">0/100</span>
+                                        </div>
+                                        <div class="progress-bar">
+                                            <div class="progress-fill" data-score="0"></div>
+                                        </div>
+                                        <button class="explain-btn" data-score="structure">
+                                            <i class="fas fa-info-circle"></i> Why this score?
+                                        </button>
+                                        <div class="explanation hidden" id="structureExplanation"></div>
+                                    </div>
+                                    <div class="subscore-item">
+                                        <div class="subscore-header">
+                                            <span>Readability</span>
+                                            <span class="subscore-value">0/100</span>
+                                        </div>
+                                        <div class="progress-bar">
+                                            <div class="progress-fill" data-score="0"></div>
+                                        </div>
+                                        <button class="explain-btn" data-score="readability">
+                                            <i class="fas fa-info-circle"></i> Why this score?
+                                        </button>
+                                        <div class="explanation hidden" id="readabilityExplanation"></div>
+                                    </div>
+                                    <div class="subscore-item">
+                                        <div class="subscore-header">
+                                            <span>Action Verbs</span>
+                                            <span class="subscore-value">0/100</span>
+                                        </div>
+                                        <div class="progress-bar">
+                                            <div class="progress-fill" data-score="0"></div>
+                                        </div>
+                                        <button class="explain-btn" data-score="verbs">
+                                            <i class="fas fa-info-circle"></i> Why this score?
+                                        </button>
+                                        <div class="explanation hidden" id="verbsExplanation"></div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Missing Keywords -->
+                            <div class="card">
+                                <h3><i class="fas fa-search"></i> Missing Keywords</h3>
+                                <div id="missingKeywords" class="keywords-list"></div>
+                            </div>
+
+                            <!-- Section Detection -->
+                            <div class="card">
+                                <h3><i class="fas fa-sitemap"></i> Section Detection</h3>
+                                <div id="sectionDetection" class="section-detection"></div>
+                            </div>
+
+                            <!-- Recommendations -->
+                            <div class="card full-width">
+                                <h3><i class="fas fa-lightbulb"></i> Actionable Recommendations</h3>
+                                <ul id="recommendationsList" class="recommendations-list"></ul>
+                            </div>
+                        </div>
+
+                        <div class="action-buttons">
+                            <button id="saveAnalysisBtn" class="btn-secondary">
+                                <i class="fas fa-save"></i> Save to History
+                            </button>
+                            <button id="exportJsonBtn" class="btn-secondary">
+                                <i class="fas fa-file-export"></i> Export as JSON
+                            </button>
+                            <button id="copyAdviceBtn" class="btn-secondary">
+                                <i class="fas fa-copy"></i> Copy Advice
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Comparison View -->
+                <div id="comparisonView" class="view hidden">
+                    <div class="comparison-header">
+                        <h2><i class="fas fa-columns"></i> Compare Resumes</h2>
+                        <div class="comparison-controls">
+                            <button id="swapResumes" class="btn-small">
+                                <i class="fas fa-exchange-alt"></i> Swap
+                            </button>
+                            <button id="clearComparison" class="btn-small btn-danger">
+                                <i class="fas fa-trash"></i> Clear
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="comparison-container">
+                        <div class="comparison-panel">
+                            <h3>Resume A</h3>
+                            <textarea id="comparisonInputA" placeholder="Paste first resume here..."></textarea>
+                            <div class="file-upload-small">
+                                <input type="file" class="file-input-small" data-target="A" accept=".txt,.pdf">
+                                <small>Upload TXT or PDF</small>
+                            </div>
+                            <div class="panel-scores" id="scoresA"></div>
+                        </div>
+                        
+                        <div class="comparison-divider">
+                            <div class="delta-summary" id="deltaSummary">
+                                <h4>Comparison Summary</h4>
+                                <p>Load two resumes to compare</p>
+                            </div>
+                        </div>
+                        
+                        <div class="comparison-panel">
+                            <h3>Resume B</h3>
+                            <textarea id="comparisonInputB" placeholder="Paste second resume here..."></textarea>
+                            <div class="file-upload-small">
+                                <input type="file" class="file-input-small" data-target="B" accept=".txt,.pdf">
+                                <small>Upload TXT or PDF</small>
+                            </div>
+                            <div class="panel-scores" id="scoresB"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="comparison-actions">
+                        <button id="compareBtnAction" class="btn-primary">
+                            <i class="fas fa-balance-scale"></i> Compare Now
+                        </button>
+                        <button id="loadFromHistoryCompare" class="btn-secondary">
+                            <i class="fas fa-history"></i> Load from History
+                        </button>
+                    </div>
+                    
+                    <div id="comparisonResults" class="comparison-results hidden">
+                        <h3><i class="fas fa-chart-line"></i> Detailed Comparison</h3>
+                        <div id="comparisonDetails"></div>
+                    </div>
+                </div>
+
+                <!-- History View -->
+                <div id="historyView" class="view hidden">
+                    <div class="history-header">
+                        <h2><i class="fas fa-history"></i> Analysis History</h2>
+                        <div class="history-controls">
+                            <button id="clearHistoryBtn" class="btn-small btn-danger">
+                                <i class="fas fa-trash"></i> Clear All
+                            </button>
+                            <button id="refreshHistoryBtn" class="btn-small">
+                                <i class="fas fa-sync"></i> Refresh
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div id="historyList" class="history-list">
+                        <div class="empty-state">
+                            <i class="fas fa-history fa-3x"></i>
+                            <h3>No Analysis History</h3>
+                            <p>Analyze resumes to see them appear here.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Settings View -->
+                <div id="settingsView" class="view hidden">
+                    <div class="settings-header">
+                        <h2><i class="fas fa-cog"></i> Settings</h2>
+                    </div>
+                    
+                    <div class="settings-grid">
+                        <div class="card">
+                            <h3><i class="fas fa-sliders-h"></i> Scoring Weights</h3>
+                            <div class="weight-controls">
+                                <div class="weight-item">
+                                    <label for="atsWeight">ATS Compatibility</label>
+                                    <div class="weight-slider">
+                                        <input type="range" id="atsWeight" min="5" max="40" value="25" class="weight-slider-input">
+                                        <span id="atsWeightValue" class="weight-value">25%</span>
+                                    </div>
+                                </div>
+                                <div class="weight-item">
+                                    <label for="keywordWeight">Keyword Match</label>
+                                    <div class="weight-slider">
+                                        <input type="range" id="keywordWeight" min="5" max="40" value="30" class="weight-slider-input">
+                                        <span id="keywordWeightValue" class="weight-value">30%</span>
+                                    </div>
+                                </div>
+                                <div class="weight-item">
+                                    <label for="structureWeight">Structure</label>
+                                    <div class="weight-slider">
+                                        <input type="range" id="structureWeight" min="5" max="40" value="20" class="weight-slider-input">
+                                        <span id="structureWeightValue" class="weight-value">20%</span>
+                                    </div>
+                                </div>
+                                <div class="weight-item">
+                                    <label for="readabilityWeight">Readability</label>
+                                    <div class="weight-slider">
+                                        <input type="range" id="readabilityWeight" min="5" max="40" value="15" class="weight-slider-input">
+                                        <span id="readabilityWeightValue" class="weight-value">15%</span>
+                                    </div>
+                                </div>
+                                <div class="weight-item">
+                                    <label for="verbsWeight">Action Verbs</label>
+                                    <div class="weight-slider">
+                                        <input type="range" id="verbsWeight" min="5" max="40" value="10" class="weight-slider-input">
+                                        <span id="verbsWeightValue" class="weight-value">10%</span>
+                                    </div>
+                                </div>
+                                <div class="weight-total">
+                                    <span>Total Weight:</span>
+                                    <span id="totalWeight">100%</span>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="card">
+                            <h3><i class="fas fa-user-cog"></i> Default Settings</h3>
+                            <div class="setting-item">
+                                <label for="defaultRole">Default Role</label>
+                                <select id="defaultRole">
+                                    <option value="frontend">Front-End Developer</option>
+                                    <option value="backend">Back-End Developer</option>
+                                    <option value="fullstack">Full-Stack Developer</option>
+                                </select>
+                            </div>
+                            <div class="setting-item">
+                                <label for="defaultTheme">Default Theme</label>
+                                <select id="defaultTheme">
+                                    <option value="light">Light</option>
+                                    <option value="dark" selected>Dark</option>
+                                </select>
+                            </div>
+                            <div class="setting-item">
+                                <label for="autoSave">Auto-save analysis</label>
+                                <input type="checkbox" id="autoSave" checked>
+                            </div>
+                            <div class="setting-item">
+                                <label for="autoParsePDF">Auto-parse PDF files</label>
+                                <input type="checkbox" id="autoParsePDF" checked>
+                            </div>
+                        </div>
+                        
+                        <div class="card full-width">
+                            <h3><i class="fas fa-database"></i> Data Management</h3>
+                            <div class="data-actions">
+                                <button id="exportAllBtn" class="btn-secondary">
+                                    <i class="fas fa-download"></i> Export All Data
+                                </button>
+                                <button id="importDataBtn" class="btn-secondary">
+                                    <i class="fas fa-upload"></i> Import Data
+                                </button>
+                                <button id="resetAppBtn" class="btn-danger">
+                                    <i class="fas fa-redo"></i> Reset App Data
+                                </button>
+                            </div>
+                            <div class="data-info">
+                                <p><i class="fas fa-info-circle"></i> Stored analyses: <span id="storedCount">0</span></p>
+                                <p><i class="fas fa-hdd"></i> Storage used: <span id="storageUsed">0 KB</span></p>
+                                <p><i class="fas fa-file-pdf"></i> PDF Support: <span class="text-success">Enabled</span></p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+
+        <!-- Toast Notification -->
+        <div id="toast" class="toast hidden"></div>
+
+        <!-- Help Modal -->
+        <div id="helpModal" class="modal hidden">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2><i class="fas fa-question-circle"></i> How It Works</h2>
+                    <button class="modal-close">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <div class="help-section">
+                        <h3><i class="fas fa-chart-pie"></i> Scoring System</h3>
+                        <p>Your resume is scored on five key dimensions:</p>
+                        <ul>
+                            <li><strong>ATS Compatibility (25%)</strong>: Checks if your resume is ATS-friendly</li>
+                            <li><strong>Keyword Match (30%)</strong>: Matches skills against your target role</li>
+                            <li><strong>Structure (20%)</strong>: Evaluates resume sections and organization</li>
+                            <li><strong>Readability (15%)</strong>: Assesses how easy your resume is to read</li>
+                            <li><strong>Action Verbs (10%)</strong>: Counts power verbs that demonstrate impact</li>
+                        </ul>
+                    </div>
+                    <div class="help-section">
+                        <h3><i class="fas fa-file-pdf"></i> PDF Support</h3>
+                        <p>You can upload PDF resumes! The system will:</p>
+                        <ul>
+                            <li>Extract text from PDF files (up to 5MB)</li>
+                            <li>Process the text for analysis</li>
+                            <li>Preserve section structure when possible</li>
+                            <li>Support both text and PDF files</li>
+                        </ul>
+                    </div>
+                    <div class="help-section">
+                        <h3><i class="fas fa-lightbulb"></i> Tips for Better Scores</h3>
+                        <ul>
+                            <li>Use clear section headers (SUMMARY, SKILLS, EXPERIENCE, EDUCATION)</li>
+                            <li>Include relevant keywords for your target role</li>
+                            <li>Start bullet points with action verbs (developed, led, implemented)</li>
+                            <li>Keep paragraphs short and use bullet points</li>
+                            <li>Include contact information at the top</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
